@@ -1515,7 +1515,10 @@ else {
 /* ---------------------------
    HELPERS
 ---------------------------- */
-
+document.getElementById("quickOutput").textContent =
+    "Estimated profit: " + money(profit) + " " + message;
+}
+  
 function money(value) {
 
   return "$" +
