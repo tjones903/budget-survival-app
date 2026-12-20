@@ -1564,7 +1564,99 @@ function safeText(value) {
 
 renderSavedFlips();
 
+const checkPricesButton = document.querySelector(
+  'button[onclick="researchSellingPrice()"]'
+);
 
+checkPricesButton.onclick = function () {
+  const item = document.getElementById("item").value.trim();
+  if (!item) {
+    alert("Scan an item or enter its brand and model first.");
+    return;
+  }
+
+  const soldUrl = new URL("https://www.ebay.com/sch/i.html");
+  soldUrl.searchParams.set("_nkw", item);
+  soldUrl.searchParams.set("LH_Sold", "1");
+  soldUrl.searchParams.set("LH_Complete", "1");
+  document.getElementById("soldListingsLink").href = soldUrl.href;
+  document.getElementById("soldPricePanel").hidden = false;
+};
+
+checkPricesButton.insertAdjacentHTML("afterend", `
+  <section id="soldPricePanel" hidden style="margin: 14px 0;">
+    <h3>Compare Sold Prices</h3>
+    <a id="soldListingsLink" target="_blank" rel="noopener noreferrer"
+       style="color: #83ffc0;">Open eBay sold listings</a>
+    <p>Enter at least three sold prices for the same model and condition.
+       Leave out shipping.</p>
+    <label for="soldPriceEntries">Sold prices, one per line</label>
+    <textarea id="soldPriceEntries" rows="4"
+      style="display: block; width: 100%; margin-top: 8px;"></textarea>
+    <button type="button" class="primary" id="applySoldPrices">
+      Use Suggested Price
+    </button>
+    <p id="soldPriceSummary" role="status" style="color: #83ffc0;"></p>
+  </section>
+  <p id="soldProfitEstimate" role="status" style="color: #83ffc0;"></p>
+`);
+
+function refreshSoldProfit() {
+  const saleField = document.getElementById("marketValue");
+  const buyField = document.getElementById("buyPrice");
+  const feesField = document.getElementById("fees");
+  const output = document.getElementById("soldProfitEstimate");
+
+  if (!saleField.value || !buyField.value ||
+      !saleField.checkValidity() || !buyField.checkValidity() ||
+      !feesField.checkValidity() || Number(saleField.value) <= 0) {
+    output.textContent = "";
+    return;
+  }
+
+  const cents = value => Math.round(Number(value) * 100);
+  const profit = cents(saleField.value) -
+    cents(buyField.value) - cents(feesField.value);
+
+  output.textContent = "Estimated profit: " + money(profit / 100);
+}
+
+document.getElementById("applySoldPrices").onclick = function () {
+  const lines = document.getElementById("soldPriceEntries").value
+    .split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+
+  const prices = lines.map(line => {
+    const amount = line.replace(/^\$/, "");
+    return /^\d+(\.\d{1,2})?$/.test(amount)
+      ? Math.round(Number(amount) * 100)
+      : NaN;
+  });
+
+  const summary = document.getElementById("soldPriceSummary");
+  if (prices.length < 3 ||
+      prices.some(price => !Number.isSafeInteger(price) || price <= 0)) {
+    summary.textContent = "Enter three or more valid sold prices, one per line.";
+    return;
+  }
+
+  prices.sort((a, b) => a - b);
+  const middle = Math.floor(prices.length / 2);
+  const suggested = prices.length % 2
+    ? prices[middle]
+    : Math.round(prices[middle - 1] +
+        (prices[middle] - prices[middle - 1]) / 2);
+
+  document.getElementById("marketValue").value = (suggested / 100).toFixed(2);
+  summary.textContent =
+    "Sold range: " + money(prices[0] / 100) + " to " +
+    money(prices[prices.length - 1] / 100) +
+    ". Suggested price: " + money(suggested / 100) + ".";
+  refreshSoldProfit();
+};
+
+for (const id of ["marketValue", "buyPrice", "fees"]) {
+  document.getElementById(id).addEventListener("input", refreshSoldProfit);
+}
 </script>
 
 </body>
